@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Users</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 24px; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+    th { background: #f5f5f5; }
+    .top { display:flex; justify-content: space-between; align-items:center; margin-bottom: 16px; }
+    a { color: #0b66c3; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <div><strong>Авторизований:</strong> <%= (typeof user !== 'undefined' && user) ? user.email : '' %></div>
+      <div><a href="/protected">Назад</a></div>
+    </div>
+    <div><a href="/auth/logout">Logout</a></div>
+  </div>
+
+  <h1>Користувачі з MongoDB</h1>
+
+  <% if (!users || users.length === 0) { %>
+    <p>Немає користувачів у колекції.</p>
+  <% } else { %>
+    <table>
+      <thead>
+        <tr>
+          <th>name</th>
+          <th>email</th>
+          <th>createdAt</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% users.forEach(u => { %>
+          <tr>
+            <td><%= u.name %></td>
+            <td><%= u.email %></td>
+            <td><%= u.createdAt ? new Date(u.createdAt).toLocaleString() : '' %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+</body>
+</html>

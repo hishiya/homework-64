@@ -1,7 +1,7 @@
 const express = require('express');
 const passport = require('passport');
 const bcrypt = require('bcrypt');
-const users = require('../data/users');
+const User = require('../models/userSchema');
 
 const router = express.Router();
 
@@ -12,26 +12,27 @@ router.get('/register', (req, res) => {
 router.post('/register', async (req, res) => {
     const   { name, email, password } = req.body;
 
-    const userExists = users.find(user => user.email === email);
+   try {
+    const userExists = await User.findOne({ email });
     if (userExists) {
-        return res.render('register', { message: 'Користувач з таким email вже існує'})
+        console.log('Користувач з таким email вже існує:', email);
+        return res.render('register', { message: 'Користувач з таким email вже існує' });
     }
 
-    try {
-        const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(password, 10);
 
-        users.push({
-            id: Date.now().toString(),
-            name,
-            email,
-            password: hashedPassword
-        })
+    await User.create({
+        name,
+        email,
+        password: hashedPassword
+    });
 
-        res.redirect('/auth/login');
-    } catch (err) {
-        console.error(err);
-        res.redirect('/auth/register');
-    }
+    console.log('Успішна реєстрація користувача:', email);
+    res.redirect('/auth/login');
+   } catch (error) {
+    console.error('Помилка під час реєстрації користувача:', error);
+    res.render('register', { message: 'Сталася помилка під час реєстрації. Спробуйте ще раз.' });
+   }
 })
 
 router.get('/login', (req, res) => {

@@ -1,6 +1,6 @@
-# Homework-64: Express + Passport Authentication
+# Homework-65: Express + Passport + MongoDB Atlas
 
-Проєкт демонструє реалізацію системи автентифікації користувачів на базі Node.js, Express.js та Passport.js з використанням локальної стратегії (email + пароль).
+Проєкт демонструє реалізацію системи автентифікації користувачів на базі Node.js, Express.js та Passport.js з використанням локальної стратегії (email + пароль), а також інтеграцію з MongoDB Atlas через Mongoose.
 
 ## 📋 Функціональність сервера
 
@@ -8,6 +8,8 @@
 
 - **Реєстрація користувачів** з хешуванням паролів (bcrypt)
 - **Авторизація** через локальну стратегію Passport (email/пароль)
+- **Збереження користувачів у MongoDB Atlas** (Mongoose)
+- **Читання користувачів з MongoDB** та відображення на сторінці `/users`
 - **Управління сесіями** з використанням express-session
 - **Захищені маршрути** з middleware для перевірки автентифікації
 - **Вихід з системи** з повним завершенням сесії
@@ -21,26 +23,33 @@
 - **Passport-Local** - стратегія локальної автентифікації
 - **bcrypt** - хешування паролів
 - **express-session** - управління сесіями
+- **MongoDB Atlas** - хмарна база даних
+- **Mongoose** - ODM для роботи з MongoDB
 - **EJS** - шаблонізатор для відображення сторінок
 - **dotenv** - управління змінними середовища
 
 ## 📁 Структура проєкту
 
 ```
-homework-64/
+homework-65/
 ├── config/
-│   └── passport.js        # Конфігурація Passport.js стратегій
-├── data/
-│   └── users.js           # Масив користувачів (тимчасове сховище)
+│   ├── passport.js        # Конфігурація Passport.js стратегій
+│   └── db.js              # Підключення до MongoDB Atlas (Mongoose)
+├── controllers/
+│   └── usersController.js # Controller для сторінки /users
 ├── middlewares/
 │   └── authMiddleware.js  # Middleware для перевірки автентифікації
+├── models/
+│   └── userSchema.js      # Mongoose модель User (колекція users)
 ├── routes/
 │   ├── auth.js            # Маршрути автентифікації
-│   └── protected.js       # Захищені маршрути
+│   ├── protected.js       # Захищені маршрути
+│   └── users.js           # Маршрут читання користувачів з MongoDB
 ├── views/
 │   ├── login.ejs          # Сторінка входу
 │   ├── register.ejs       # Сторінка реєстрації
 │   └── protected.ejs      # Захищена сторінка
+│   └── users.ejs          # Сторінка зі списком користувачів з MongoDB
 ├── server.js              # Точка входу додатка
 ├── package.json           # Залежності проєкту
 └── .env                   # Змінні середовища
@@ -59,7 +68,7 @@ homework-64/
 1. **Клонуйте репозиторій** (або завантажте проєкт):
    ```bash
    git clone <url-репозиторію>
-   cd homework-64
+   cd homework-65
    ```
 
 2. **Встановіть залежності**:
@@ -77,7 +86,44 @@ homework-64/
    PORT=3000
    NODE_ENV=development
    SESSION_SECRET=your-secret-key-here
+  MONGODB_URI=mongodb+srv://USERNAME:PASSWORD@cluster.mongodb.net/DB_NAME?retryWrites=true&w=majority
    ```
+
+> Важливо: назва бази даних береться з URI (частина `...mongodb.net/DB_NAME`).
+> Назва колекції для моделі `User` буде `users` (Mongoose автоматично робить plural).
+
+## 🔌 Налаштування з'єднання з MongoDB Atlas
+
+Для підключення до MongoDB Atlas виконайте наступні кроки:
+
+### 1. Створіть обліковий запис та кластер
+- Зареєструйтесь на [MongoDB Atlas](https://www.mongodb.com/atlas)
+- Створіть новий кластер (безкоштовний M0 підійде для розробки)
+
+### 2. Створіть користувача бази даних
+- Перейдіть до **Database Access** → **Add New Database User**
+- Задайте ім'я користувача та пароль
+- Надайте права **Read and write to any database**
+
+### 3. Налаштуйте мережевий доступ
+- Перейдіть до **Network Access** → **Add IP Address**
+- Для локальної розробки можна додати `0.0.0.0/0` (дозволити всі IP)
+- Для production використовуйте конкретні IP-адреси
+
+### 4. Отримайте рядок підключення (Connection String)
+- Натисніть **Connect** → **Drivers**
+- Скопіюйте URI у форматі:
+  ```
+  mongodb+srv://<username>:<password>@cluster.mongodb.net/<dbname>?retryWrites=true&w=majority
+  ```
+- Замініть `<username>`, `<password>`, `<dbname>` на ваші значення
+
+### 5. Додайте URI до `.env`
+```env
+MONGODB_URI=mongodb+srv://youruser:yourpassword@cluster.mongodb.net/homework65?retryWrites=true&w=majority
+```
+
+**Перевірка підключення**: При успішному запуску в консолі з'явиться `Connected to MongoDB`.
 
 ## ▶️ Запуск сервера
 
@@ -167,6 +213,19 @@ node server.js
 - **Відповідь**: HTML сторінка з інформацією про користувача (ім'я, email)
 - **Доступні дані**: `req.user` (об'єкт з id, name, email)
 
+#### `GET /users`
+- **Опис**: Читає всіх користувачів з MongoDB Atlas і відображає їх на сторінці
+- **Доступ**: Тільки для авторизованих користувачів
+- **Middleware**: `ensureAuthenticated`
+- **Джерело даних**: MongoDB Atlas (колекція `users`)
+- **Реалізація**:
+  - Маршрут: `routes/users.js`
+  - Контролер: `controllers/usersController.js`
+  - Використовує `User.find()` для отримання всіх користувачів
+  - Поле `password` виключається з відповіді (безпека)
+  - Результати сортуються за датою створення (найновіші спочатку)
+- **Відповідь**: HTML сторінка (`views/users.ejs`) зі списком користувачів
+
 ## 🔒 Безпека
 
 Проєкт реалізує наступні заходи безпеки:
@@ -210,9 +269,18 @@ function ensureAuthenticated(req, res, next) {
 
 ## 💾 Зберігання даних
 
-На даний момент проєкт використовує **масив в пам'яті** для зберігання користувачів (`data/users.js`). Це тимчасове рішення для демонстрації функціональності.
+Проєкт використовує **MongoDB Atlas** для зберігання даних користувачів:
 
-**Важливо**: При перезапуску сервера всі дані користувачів будуть втрачені.
+- **ODM**: Mongoose
+- **Модель**: `models/userSchema.js`
+- **Колекція**: `users`
+- **Поля користувача**:
+  - `name` (String, обов'язкове)
+  - `email` (String, обов'язкове, унікальне)
+  - `password` (String, хешований bcrypt)
+  - `createdAt` (Date, автоматично)
+
+**Переваги MongoDB Atlas**: Дані зберігаються в хмарі та не втрачаються при перезапуску сервера.
 
 
 ## 🧪 Тестування
@@ -222,7 +290,8 @@ function ensureAuthenticated(req, res, next) {
 3. Зареєструйте нового користувача
 4. Увійдіть з створеними обліковими даними
 5. Перевірте доступ до захищеної сторінки `/protected`
-6. Спробуйте вийти з системи
+6. Перейдіть на `/users` для перегляду списку користувачів з MongoDB
+7. Спробуйте вийти з системи
 
 ## 📌 Примітки
 

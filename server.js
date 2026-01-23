@@ -4,6 +4,8 @@ const passport = require('passport');
 const path = require('path');
 const dotenv = require('dotenv');
 const initializePassport = require('./config/passport');
+const { connectDB } = require('./config/db')
+const usersRoutes = require('./routes/users');
 
 dotenv.config();
 
@@ -17,7 +19,7 @@ app.use(express.json());
 
 app.use(
     session({
-        secret: 'secret',
+        secret: process.env.SESSION_SECRET || 'secret',
         resave: false,
         saveUninitialized: false,
         cookie: {
@@ -31,7 +33,7 @@ app.use(
 
 app.use(passport.initialize());
 app.use(passport.session());
-
+app.use('/users', usersRoutes);
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
@@ -45,6 +47,16 @@ app.get('/', (req, res) => {
     res.redirect('/auth/login');
 });
 
-app.listen(PORT, () => {
-    console.log(`Server is running on http://localhost:${PORT}`);
-})
+async function start() {
+    try {
+        await connectDB();
+        app.listen(PORT, () => {
+            console.log(`Server is running on http://localhost:${PORT}`);
+        });
+    } catch (error) {
+        console.error('Failed to start the server:', error);
+        process.exit(1);
+    }
+}
+
+start();

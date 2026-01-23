@@ -1,18 +1,18 @@
 const LocalStrategy = require('passport-local').Strategy;
 const bcrypt = require('bcrypt');
-const users = require('../data/users');
+const User = require('../models/userSchema');
 
 module.exports = function(passport) {
     passport.use(
         new LocalStrategy(
             { usernameField: 'email' },
             async (email, password, done) => {
-                const user = users.find(user => user.email === email);
-                if (!user) {
-                    return done(null, false, { message: 'Користувача не знайдено' });
-                }
-
                 try {
+                    const user = await User.findOne({ email });
+                    if (!user) {
+                        return done(null, false, { message: 'Користувача не знайдено' });
+                    }
+
                     const isMatch = await bcrypt.compare(password, user.password);
                     if (isMatch) {
                         return done(null, user);
@@ -27,15 +27,16 @@ module.exports = function(passport) {
     )
 
     passport.serializeUser((user, done) => {
-        done(null, user.id);
+        done(null, user._id.toString());
     })
 
-    passport.deserializeUser((id, done) => {
-        const user = users.find(user => user.id === id);
-        if (user) {
+    passport.deserializeUser(async (id, done) => {
+        try {
+            const user = await User.findById(id);
+            if (!user) return done(new Error('Користувача не знайдено'));
             done(null, user);
-        } else {
-            done(new Error('Користувача не знайдено'));
+        } catch (err) {
+            done(err);
         }
     })
 }
